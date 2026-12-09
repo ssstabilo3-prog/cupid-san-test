@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>キューピッドさん（試作版）</title>
+<meta name="claude:search" content="スマホ向けの恋占いゲーム『キューピッドさん』の試作版。五十音の表の上でハートのコインが動き、約600問の恋の質問に答えてくれる。ひとりで遊ぶモードと、二人で同時に指を置くモードがある。淡いピンクと紫の昭和少女風デザイン。こっくりさんに似た降霊遊び。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap">
+<style>
+:root{--pink:#ff8fb1;--pink-d:#e0568a;--lav:#b7a4f0;--cream:#fff7f0;--ink:#4a2f44;--gold:#e8b94a;--card:#ffffffd9}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:linear-gradient(160deg,#ffe3ee 0%,#efe6ff 55%,#e3f0ff 100%);color:var(--ink);font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif}
+body{padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#app{max-width:440px;margin:0 auto;padding:18px 0 28px;min-height:100vh;display:flex;flex-direction:column}
+h1{font-size:34px;margin:8px 0 2px;letter-spacing:.08em;text-align:center;color:var(--pink-d)}
+.sub{text-align:center;font-size:14px;opacity:.8;margin:0 0 18px}
+.card{background:var(--card);border-radius:22px;padding:16px 18px;box-shadow:0 6px 20px #b58ad033;margin:10px 0}
+.btn{display:block;width:100%;border:0;border-radius:18px;padding:15px 16px;margin:10px 0;font:inherit;font-size:17px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--pink),var(--lav));box-shadow:0 5px 14px #e0568a44;cursor:pointer;text-align:left}
+.btn small{display:block;font-weight:400;font-size:13px;opacity:.92;margin-top:3px}
+.btn.alt{background:#fff;color:var(--pink-d);box-shadow:0 3px 10px #b58ad033;border:2px solid #f3c6d8}
+.btn:active{transform:scale(.98)}
+.back{background:none;border:0;font:inherit;color:var(--pink-d);font-size:15px;padding:6px 2px;cursor:pointer;align-self:flex-start}
+.q{display:flex;gap:10px;align-items:center}
+.q .tag{flex:none;font-size:11px;background:#fff;color:var(--pink-d);border-radius:10px;padding:2px 8px;border:1px solid #f3c6d8}
+.hero{font-size:56px;text-align:center;margin-top:18px;filter:drop-shadow(0 6px 10px #e0568a55)}
+.note{font-size:12px;opacity:.65;text-align:center;margin-top:auto;padding-top:20px}
+/* board */
+#boardWrap{position:relative}
+#board{position:relative;background:var(--cream);border-radius:24px;padding:14px 10px 12px;border:3px solid #f3c6d8;box-shadow:inset 0 0 0 4px #fff,0 8px 22px #b58ad044}
+.yn{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:18px;padding:0 14px 8px}
+.yn span{padding:6px 10px;border-radius:12px;transition:background .2s}
+.yn .hrt{color:var(--pink-d);font-size:26px;padding:0}
+.kana{display:grid;grid-template-columns:repeat(10,1fr);gap:2px}
+.kana div{aspect-ratio:1/1.05;display:flex;align-items:center;justify-content:center;font-size:clamp(14px,4.4vw,19px);border-radius:9px;transition:background .25s,color .25s,transform .25s}
+.lit{background:var(--pink);color:#fff;transform:scale(1.25)}
+.yn .lit{transform:scale(1.15)}
+#coin{position:absolute;left:0;top:0;width:46px;height:46px;border-radius:50%;margin:-23px 0 0 -23px;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--pink-d);background:radial-gradient(circle at 35% 30%,#fffbe6,#f6dc8c 60%,var(--gold));border:3px solid #d2a233;box-shadow:0 5px 10px #8a5a0f55;transition:transform .7s cubic-bezier(.45,.05,.25,1),opacity .5s;z-index:3;will-change:transform}
+#coin.wiggle{animation:wig .25s infinite alternate}
+@keyframes wig{from{margin:-23px 0 0 -25px}to{margin:-21px 0 0 -21px}}
+#coin.dim{opacity:.55}
+#coin.gone{opacity:0}
+.say{min-height:3.2em;text-align:center;font-size:15px;margin:12px 4px 4px;line-height:1.6}
+.answer{text-align:center;font-size:30px;font-weight:700;color:var(--pink-d);min-height:1.5em;letter-spacing:.12em;margin:2px 0 4px}
+.pads{display:flex;justify-content:space-around;gap:12px;margin-top:10px}
+.pad{flex:1;max-width:190px;height:92px;border-radius:50%/60%;border:3px dashed #e8a3c0;background:#fff;color:var(--pink-d);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;touch-action:none;transition:background .15s,transform .15s}
+.pad small{font-weight:400;font-size:12px;opacity:.8}
+.pad.on{background:linear-gradient(135deg,var(--pink),var(--lav));color:#fff;border-style:solid;transform:scale(.97)}
+.result{display:none}
+.result.show{display:block}
+.qline{font-size:14px;opacity:.8;text-align:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+/* ===== 質問データ（試作版：約600問） ===== */
+const D={"pools":{"t_near":["time",["あした","こんしゅう","らいしゅう","らいげつ","ふゆのあいだ","はるごろ","なつやすみ","もうすぐ"]],"t_day":["time",["あさ","ひるやすみ","ほうかご","ゆうがた","よる","しゅうまつ","やすみのひ","かえりみち"]],"t_season":["time",["はる","なつ","あき","ふゆ","さくらのころ","ゆきのひ","あめのひ","はじめてのかぜのひ"]],"t_event":["time",["ぶんかさい","うんどうかい","えんそく","しゅうがくりょこう","たなばた","くりすます","おしょうがつ","ばれんたいんのひ"]],"t_long":["time",["ことしじゅう","らいねんのはる","さんかげつご","はんとしご","いちねんご","もうすぐ","いつのまにか","ゆっくりと"]],"p_school":["place",["きょうしつ","ろうか","としょしつ","たいいくかん","おくじょう","げたばこ","こうてい","ほけんしつ"]],"p_town":["place",["えき","こうえん","かわら","ほんや","きっさてん","こんびに","ばすてい","しょうてんがい"]],"p_date":["place",["えいがかん","みずうみ","ゆうえんち","すいぞくかん","ふるいきっさてん","うみ","としょかん","おまつり"]],"p_confess":["place",["こうてい","かえりみち","きょうしつ","こうえん","えきのまえ","でんわのむこう","てがみ","おくじょう"]],"p_meet":["place",["がっこうのかえり","ぶかつのかえり","でんしゃのなか","ひるやすみのろうか","としょかん","おまつり","ばすてい","こうえん"]],"p_home":["place",["じぶんのへや","べらんだ","かわのそば","ちかくのこうえん","まどのそば","まちのかど","ほしのみえるばしょ","おふろのなか"]],"w_who":["person",["おなじくらすのひと","ぶかつのひと","ともだちのともだち","となりのせき","しっているひと","まだあってないひと","ちかくにいるひと","むかしからのともだち"]],"w_helper":["person",["ともだち","おねえさん","おかあさん","せんぱい","せんせい","じぶんじしん","しんゆう","となりのひと"]],"h_talk":["how",["あいさつから","すきなものをきく","てがみをかく","いっしょにかえる","めをみてわらう","となりにすわる","しゃしんをみせる","ひとことおれいをいう"]],"h_confess":["how",["てがみで","ちょくせつ","でんわで","めっせーじで","はなしながら","かえりみちで","わらいながら","ゆっくりと"]],"h_cheer":["how",["ちいさなやくそく","まいにちあいさつ","わらいあう","すなおなひとこと","そばにいる","てをふる","ありがとうをいう","おなじじかんをすごす"]],"h_fix":["how",["ごめんねとあやまる","てがみをかく","すこしじかんをおく","いっしょにたべる","わらってあいさつ","でんわする","はなしをきく","てをにぎる"]],"w_think":["word",["きになっている","ともだちとおもっている","まだわからない","すこしすき","たいせつなひと","ひみつ","かんがえちゅう"]],"w_thought_you":["word",["やさしいひと","おもしろいひと","きになるひと","しんらいできるひと","ふしぎなひと","がんばりや","いっしょにいたいひと"]],"w_feel_him":["word",["うれしい","ねむい","そわそわ","しずか","げんき","ちょっとさみしい","たのしい","ほっとしている"]],"w_trait":["word",["やさしいひと","しずかなひと","わらいじょうずなひと","まじめなひと","おちゃめなひと","がんばりや","てれやさん","ほがらかなひと"]],"w_like_what":["word",["あまいもの","おんがく","どうぶつ","ほん","すぽーつ","えいが","さんぽ","ゆうやけ"]],"w_signal":["word",["めがあう","はなしかけてくる","わらってくれる","おなじばしょにいる","なまえをよぶ","てをふる","きにかけてくれる"]],"w_obstacle":["word",["じしんのなさ","きっかけ","じかん","まわりのめ","こころのじゅんび","すこしのゆうき"]],"w_start":["word",["あいさつ","おなじぶかつ","かしたもの","きょうつうのわだい","ぐうぜんのであい","おなじみち","しゅくだい","てんきのはなし"]],"w_dateplan":["word",["おさんぽ","えいが","おちゃ","としょかん","おまつり","かいもの","こうえん","ゆうやけをみる"]],"w_dress":["word",["すきないろのふく","いつもどおり","ちいさなあくせさりー","あたらしいくつ","やさしいいろ","さわやかなふく"]],"w_food":["word",["ぱんけーき","あいす","おちゃ","おべんとう","あまいもの","やきいも","たいやき","あたたかいすーぷ"]],"w_decision":["word",["やってみる","まつ","はなしてみる","ともだちにそうだん","すこしじかんをおく","じぶんをしんじる","いっぽだけすすむ"]],"w_advice":["word",["わらってすごす","おはようをいう","じぶんをほめる","ひとつだけゆうき","さんぽする","てがみをかく","ゆっくりねる","ありがとうをいう"]],"w_future_him":["word",["すこしずつちかづく","まだとおい","もうすぐ","ふたりでわらう","となりにいる","ともだちから","たのしいみらい"]],"w_heart":["word",["すき","きになる","あこがれ","あんしん","ときめき","まだわからない","たいせつ"]],"w_firstword":["word",["おはよう","きょうはいいてんき","それなあに","ありがとう","おつかれさま","いっしょにいこう","またあした"]],"w_confess_word":["word",["ありがとう","いつもみてたよ","いっしょにかえろう","すきです","ほんとうのきもち","これからもよろしく","ずっとまえから"]],"w_fear":["word",["こわがらなくていい","じぶんをしんじて","ゆっくりでいい","しんこきゅう","わらってね","いまのままでいい","だいじょうぶ"]],"w_good_point":["word",["わらがお","やさしさ","がんばるところ","しずかなとき","おもいやり","はなしかた","まっすぐなところ","こえ"]],"w_gift":["word",["ちいさなおかし","てがみ","しおり","えんぴつ","おそろいのもの","ほんのいっさつ","おまもり","ふせん"]],"w_lucky":["word",["あまいおかし","あたらしいえんぴつ","よりみち","はやおき","ほほえみ","あいさつ","むらさきのもの","あたたかいのみもの"]],"w_end_date":["word",["たのしかったよ","またいこうね","ありがとう","きをつけてね","またあした","あえてよかった","おやすみなさい"]],"w_reaction":["word",["すぐにへんじ","すこしまつ","わらってうなずく","ありがとうといわれる","てれてだまる","まずともだちから"]],"w_bring":["word",["ちいさなおかし","はんかち","てがみ","ほんのいっさつ","わらがお","ゆうき","あたたかいきもち"]],"w_weather":["word",["はれ","くもり","あめ","ゆき","そよかぜ","にじ","ほしぞら"]],"w_transport":["word",["でんしゃ","ばす","じてんしゃ","あるいて","ともだちと","ひとりで"]],"w_event":["word",["ぐうぜんのあいさつ","めがあう","となりになる","ひとことはなす","おなじみちをあるく","なまえをよばれる","わらいあう"]],"w_mood":["word",["ふわふわ","そわそわ","わくわく","ほっと","どきどき","にこにこ","きらきら"]],"w_common":["word",["わらいごえ","すきなたべもの","がんばりや","ねるじかん","しんぱいしょう","てれやなところ","くちぐせ","やさしいところ"]],"w_lack":["word",["はなしあい","すなおなひとこと","めをみること","ありがとう","じかん","まちがいをみとめる","ゆるすこと"]],"w_score":["word",["ごじゅってん","ななじゅってん","はちじゅってん","きゅうじゅってん","ひゃくてん","まんてん"]],"w_catch":["word",["ありがとう","またあした","だいじょうぶ","いっしょ","ひみつ","よろしくね","ふたりだけ"]],"w_future2":["word",["ずっといっしょ","すこしずつ","けんかしてもなかよし","おなじそらのした","ゆっくりとあるく","そばにいる","たのしいまいにち"]],"w_fight_cause":["word",["ことばのいきちがい","つかれていた","たんじゅんなかんちがい","すこしさみしかった","じかんがなかった","きもちをいえなかった","ちいさなやきもち"]],"w_after_fight":["word",["ごめんね","ありがとう","だいじょうぶ","またあした","いっしょにいよう","すきだよ","はなそう"]],"w_dayfeel":["word",["ゆうき","ありがとう","ごめんね","だいじょうぶ","そばにいる","ゆるす","すなお"]],"w_fix":["word",["ごめんねのひとこと","ちいさなてがみ","いっしょのおやつ","わらってあいさつ","すこしのじかん","でんわのこえ","てをふること"]],"w_secret":["word",["ふたりだけのばしょ","ふたりだけのあいず","ふたりだけのうた","ふたりだけのひ","ふたりだけのことば","ふたりだけのおかし"]],"w_trip2":["place",["うみ","えいがかん","ゆうえんち","こうえん","ふるいきっさてん","としょかん","おまつり","やまのみち"]],"w_trait2":["word",["あたたかさ","すなおさ","おもしろさ","しんぼうづよさ","しずかさ","やさしさ","わらいごえ"]],"c_color":["color",["ももいろ","あおいろ","しろ","きいろ","みどり","むらさき","あかいろ","おれんじいろ"]],"n_number":["number",["ひとつ","ふたつ","みっつ","よっつ","いつつ","むっつ","ななつ","やっつ"]],"n_times":["number",["いっかい","にかい","さんかい","よんかい","ごかい","ろっかい","ななかい","はっかい"]],"n_days":["number",["いちにち","ふつか","みっか","よっか","むいか","なのか","ようか","とおか"]],"d_degree":["degree",["すこし","そこそこ","けっこう","とても","たっぷり","まんてん","あとちょっと"]]},"genres":[{"mode":1,"name":"きになる人・片思い","icon":"💭","qs":[["yn","あの人は、わたしの名前を覚えている？"],["yn","あの人は、わたしのことを目で追っている？"],["yn","あの人に、好きな人はいる？"],["yn","あの人は、わたしと話したいと思っている？"],["yn","あの人は、今日わたしのことを考えた？"],["yn","あの人は、わたしの笑顔を覚えている？"],["yn","あの人と、仲良くなれる？"],["yn","あの人は、わたしを特別に思っている？"],["yn","あの人も、わたしを気にしている？"],["yn","あの人に、恋人はいない？"],["yn","あの人は、わたしのことを話していた？"],["yn","あの人は、わたしの変化に気づいている？"],["yn","あの人は、わたしに興味がある？"],["yn","あの人は、今、恋をしている？"],["yn","あの人は、わたしの話を楽しんでくれている？"],["yn","あの人の好きな人は、わたしかもしれない？"],["yn","今日、あの人に会える？"],["yn","今日、あの人と目が合う？"],["yn","今日、あの人と話せる？"],["yn","明日、あの人に会える？"],["yn","あの人に、話しかけてもいい？"],["yn","あの人は、わたしが話しかけたら喜ぶ？"],["yn","あの人は、わたしを友だち以上に思ってくれている？"],["yn","あの人は、わたしの名前を呼びたいと思っている？"],["yn","あの人は、わたしといると落ち着く？"],["yn","あの人は、実はわたしを気にしているのに隠している？"],["yn","あの人は、わたしのことをいい人だと思っている？"],["yn","あの人は、わたしのこの前の言葉を覚えている？"],["yn","あの人との距離は、近づいている？"],["yn","あの人のことを、まだ好きでいていい？"],["w_think","あの人は、わたしのことをどう思ってる？"],["w_thought_you","あの人から見たわたしは、どんな人？"],["w_feel_him","今日のあの人の気分は？"],["w_feel_him","今のあの人の心は、どんな感じ？"],["w_trait","あの人は、どんな人？"],["w_trait","あの人が好きなタイプは？"],["w_trait","あの人が一緒にいて落ち着く人は？"],["w_like_what","あの人が好きなものは？"],["w_like_what","あの人が最近はまっているものは？"],["w_like_what","あの人が話すと楽しそうなことは？"],["w_like_what","あの人が休みの日に楽しんでいそうなことは？"],["t_day","あの人と話しやすいのは、いつ？"],["t_day","あの人にあいさつするなら、いつがいい？"],["t_day","あの人が一番元気なのは、いつ？"],["t_near","あの人と初めて話せるのは、いつ？"],["t_near","あの人とゆっくり話せるのは、いつ？"],["t_season","あの人と距離が縮まるのは、どの季節？"],["t_event","あの人と近づけるイベントは、どれ？"],["t_long","あの人と仲良くなれるのは、いつごろ？"],["p_meet","あの人と偶然会えるのは、どこ？"],["p_meet","あの人を見かけやすいのは、どこ？"],["p_school","あの人と学校で会いやすい場所は、どこ？"],["p_school","あの人が一人でいることが多い場所は、どこ？"],["p_town","あの人が休みの日にいそうな場所は、どこ？"],["p_town","あの人と一緒に行くといい町の場所は、どこ？"],["w_start","あの人と話すきっかけは、何？"],["w_start","あの人との会話が弾むきっかけは、何？"],["h_talk","あの人に、どうやって話しかける？"],["h_talk","あの人と仲良くなるには、どうしたらいい？"],["h_cheer","あの人との距離を縮める方法は、何？"],["w_firstword","あの人への最初のひとことは、何がいい？"],["w_firstword","あの人にかけるといい言葉は、何？"],["w_signal","あの人の脈ありサインは、どれ？"],["w_signal","あの人がわたしに見せているサインは、何？"],["w_obstacle","あの人に近づく一番の壁は、何？"],["w_decision","あの人のことで、今できることは、何？"],["w_decision","あの人のことで迷ったときは、どうするといい？"],["w_good_point","あの人が、わたしの好きなところは、どこ？"],["w_who","あの人と一番近いのは、だれ？"],["w_who","あの人のことを一番よく知っているのは、だれ？"],["w_helper","あの人との距離を縮めてくれるのは、だれ？"],["w_helper","あの人の気持ちを聞けそうなのは、だれ？"],["w_helper","あの人のことを相談するといいのは、だれ？"],["d_degree","あの人は、わたしをどのくらい気にしている？"],["d_degree","あの人との相性は、どのくらい？"],["d_degree","あの人は、今日わたしをどのくらい見ていた？"],["d_degree","あの人は、わたしの話をどのくらい楽しんでいる？"],["d_degree","わたしは、あの人をどのくらい好き？"],["n_times","あの人と、今週あと何回話せる？"],["n_times","あの人が今日わたしを見る回数は、いくつ？"],["n_times","あの人と目が合うのは、今週あと何回？"],["c_color","あの人に似合う色は、何色？"],["c_color","あの人が今日身につけていそうな色は、何色？"],["c_color","あの人と話すときのラッキーカラーは、何色？"],["w_heart","わたしのあの人への気持ちは、何？"],["w_advice","あの人のために、今日できることは、何？"],["w_advice","あの人を想うとき、すると楽になることは、何？"],["w_gift","あの人に贈るなら、何がいい？"],["w_food","あの人と一緒に食べるなら、何がいい？"],["w_dress","あの人に会う日の服装は、どんなのがいい？"],["w_fear","不安になったとき、思い出すといい言葉は、何？"],["w_future_him","あの人との今後は、どうなる？"],["w_lucky","あの人に会う日のラッキーは、何？"],["w_mood","あの人のことを考えると、どんな気分？"],["w_event","今日あの人に起きそうなドキドキは、何？"],["yn","あの人と、いつか笑って話せる？"],["yn","あの人は、わたしが思うよりやさしい人？"],["yn","あの人は、わたしの友だちのことを知っている？"],["yn","あの人は、わたしを見て照れたことがある？"],["yn","あの人のことを、そっと見守っていていい？"],["yn","あの人に、わたしの気持ちは伝わっている？"],["yn","あの人は、わたしからの声かけを待っている？"],["yn","あの人は、わたしが思っているよりわたしを見ている？"]]},{"mode":1,"name":"こくはく・でーと","icon":"💌","qs":[["yn","告白したら、うまくいく？"],["yn","今、告白してもいい？"],["yn","告白は、早いほうがいい？"],["yn","告白の前に、もう少し仲良くなったほうがいい？"],["yn","告白の返事は、いい返事？"],["yn","告白したあとも、仲良くしていられる？"],["yn","手紙で告白してもいい？"],["yn","直接言ったほうが、気持ちは伝わる？"],["yn","告白の言葉は、短いほうがいい？"],["yn","告白の前に、友だちに相談してもいい？"],["yn","告白するなら、今週中がいい？"],["yn","あの人は、告白を待っている？"],["yn","あの人は、わたしの告白に驚く？"],["yn","あの人は、告白されたらうれしい？"],["yn","告白する勇気は、もう持っている？"],["yn","断られても、わたしは前を向ける？"],["yn","デートに誘ったら、来てくれる？"],["yn","デートに誘うのは、今がいい？"],["yn","デートの日は、晴れる？"],["yn","デートで手をつなげる？"],["yn","デートのあと、また会おうと言ってもらえる？"],["yn","デートは、近い場所のほうがいい？"],["yn","デートは、短い時間のほうがいい？"],["yn","最初のデートは、二人きりがいい？"],["yn","デートの約束は、守ってもらえる？"],["yn","デートで、あの人は楽しんでくれる？"],["yn","デートの前の日は、早く寝たほうがいい？"],["yn","あの人は、デートに誘われるのを待っている？"],["yn","最初のデートで、緊張しないで話せる？"],["yn","デートのあとに、メッセージを送ってもいい？"],["t_near","告白するなら、いつがいい？"],["t_near","あの人をデートに誘うなら、いつがいい？"],["t_near","告白の返事がもらえるのは、いつ？"],["t_near","二人で初めて出かけられるのは、いつ？"],["t_day","告白するなら、一日のうちいつがいい？"],["t_day","デートに誘うなら、一日のうちいつがいい？"],["t_day","あの人に気持ちを伝えやすいのは、いつ？"],["t_season","告白にいい季節は、いつ？"],["t_season","二人で出かけるといい季節は、いつ？"],["t_event","二人の距離が縮まるイベントは、どれ？"],["t_event","告白にぴったりな日は、どれ？"],["t_long","二人が恋人になれるのは、いつごろ？"],["p_confess","告白するなら、どこがいい？"],["p_confess","気持ちを伝えるのに向いている場所は、どこ？"],["p_confess","二人きりで話せる場所は、どこ？"],["p_date","最初のデートに向いている場所は、どこ？"],["p_date","二人で行ったら楽しい場所は、どこ？"],["p_date","あの人が行ってみたい場所は、どこ？"],["p_date","初デートで落ち着いて話せる場所は、どこ？"],["p_date","雨の日のデートに向いている場所は、どこ？"],["p_town","待ち合わせにいい場所は、どこ？"],["p_town","デートの帰りに寄るといい場所は、どこ？"],["w_confess_word","告白のときの言葉は、どんなのがいい？"],["w_confess_word","あの人に伝えたい一言は、何？"],["w_confess_word","告白の最初のひとことは、何がいい？"],["w_confess_word","気持ちを伝えるとき、添えるといい言葉は、何？"],["h_confess","告白は、どうやって伝えるのがいい？"],["h_confess","気持ちを伝える方法は、何がいい？"],["h_confess","デートに誘うなら、どうやって言うのがいい？"],["w_reaction","告白の返事は、どんなふうに返ってくる？"],["w_reaction","あの人の最初の反応は、どんな感じ？"],["w_fear","告白の前に、心の中で唱えるといい言葉は、何？"],["w_fear","緊張したときに思い出す言葉は、何？"],["w_fear","告白の直前に、深呼吸のあとで言うといい言葉は、何？"],["w_dateplan","最初のデートの過ごし方は、何がいい？"],["w_dateplan","二人で楽しめるのは、何？"],["w_dateplan","あの人が喜ぶデートの過ごし方は、何？"],["w_dateplan","デートの帰り道にするといいことは、何？"],["w_end_date","デートの終わりに言う言葉は、何がいい？"],["w_end_date","別れ際に言うといい言葉は、何？"],["w_bring","デートに持っていくといいものは、何？"],["w_bring","告白の日にそっと持っていくものは、何？"],["w_dress","デートの服は、どんなのがいい？"],["w_dress","告白の日の服は、どんなのがいい？"],["w_weather","デートの日の天気は、どうなる？"],["w_weather","告白の日の空は、どんな空？"],["w_transport","デートの行き方は、どれがいい？"],["w_food","デートで一緒に食べるなら、何がいい？"],["w_food","初デートで食べると盛り上がるものは、何？"],["w_gift","デートの記念に贈るなら、何がいい？"],["w_gift","告白のときに渡すといいものは、何？"],["w_start","デートの会話を始める話題は、何がいい？"],["w_start","二人の会話が弾む話題は、何？"],["w_decision","告白で迷ったときは、どうするといい？"],["w_decision","デートの誘いを断られたら、どうするといい？"],["w_advice","告白の前日にするといいことは、何？"],["w_advice","デートの前にするといいことは、何？"],["w_advice","デートの後でするといいことは、何？"],["w_good_point","告白のときに見せたいわたしの長所は、何？"],["w_good_point","デートであの人に伝わるわたしのいいところは、どこ？"],["w_mood","告白の瞬間のわたしの気持ちは、どんな感じ？"],["w_mood","デートの前のわたしの気持ちは、どんな感じ？"],["w_heart","告白のとき、一番大切な気持ちは、何？"],["w_trait","告白を受けてくれそうな人は、どんな人？"],["d_degree","告白の成功は、どのくらい期待できる？"],["d_degree","あの人は、告白をどのくらいうれしく思う？"],["d_degree","デートは、どのくらい楽しくなる？"],["d_degree","告白のとき、わたしはどのくらい緊張する？"],["n_days","デートに誘ってもらえるのは、あと何日後？"],["n_days","告白までに、準備する日は、あと何日？"],["n_times","二人きりで話せるのは、今月あと何回？"],["c_color","デートの日のラッキーカラーは、何色？"],["c_color","告白の日の勝負カラーは、何色？"],["c_color","あの人に渡すといい花の色は、何色？"],["w_lucky","告白の日のラッキーは、何？"],["w_lucky","デートの日のラッキーは、何？"],["w_future_him","告白のあと、二人はどうなる？"],["w_future_him","デートのあと、二人はどうなる？"],["w_helper","告白の背中を押してくれるのは、だれ？"],["w_helper","デートの相談にのってくれるのは、だれ？"],["w_who","二人の恋を応援してくれているのは、だれ？"],["yn","告白の日は、空が晴れる？"],["yn","デートのとき、あの人は少し照れている？"],["yn","あの人は、告白の返事を考えてくれる？"],["yn","二人で出かけたあと、気持ちは近づく？"],["yn","告白のあと、あの人の見え方は変わる？"],["yn","最初のデートは、うまくいく？"],["yn","告白は、声に出して練習したほうがいい？"],["yn","デートの約束を、今日してもいい？"],["yn","告白の言葉を、手紙に書いておいたほうがいい？"],["yn","デートで、あの人の好きな話題を聞けそう？"],["yn","告白の日の朝、鏡に向かって笑うといい？"],["yn","あの人に、手作りのものを渡してもいい？"],["yn","デートでおそろいのものを買ってもいい？"],["yn","あの人に、好きだとはっきり言ったほうがいい？"],["yn","二人で見た景色を、あの人はずっと覚えている？"],["yn","告白のあとで、涙が出るほどうれしいことがある？"]]},{"mode":1,"name":"ともだち・にちじょうのどきどき","icon":"🍬","qs":[["yn","今日、ドキドキすることがある？"],["yn","今日、あいさつを返してもらえる？"],["yn","今日、ほめられることがある？"],["yn","今日、うれしい偶然がある？"],["yn","今日、あの人と同じ電車に乗れる？"],["yn","今日、お昼休みに話せる？"],["yn","今日、帰り道で会える？"],["yn","今日、笑顔になれることがある？"],["yn","今日、だれかがわたしのことを考えている？"],["yn","今日の髪型は、いい感じ？"],["yn","席替えで、いい席になれる？"],["yn","席替えで、あの人の近くになれる？"],["yn","部活で、いいことがある？"],["yn","教室で、あの人と目が合う？"],["yn","友だちに、恋の相談をしてもいい？"],["yn","友だちは、わたしの恋を応援してくれる？"],["yn","友だちの前で、あの人の話をしてもいい？"],["yn","友だちに、あの人のことを聞いてもらってもいい？"],["yn","友だちの恋を、応援してあげたほうがいい？"],["yn","友だちとの約束を、優先してもいい？"],["yn","恋のことで、ひとりで悩まなくていい？"],["yn","あの人の友だちと、仲良くなってもいい？"],["yn","休み時間に、あの人のところへ行ってもいい？"],["yn","あの人の近くを、わざと通ってもいい？"],["yn","あの人にノートを貸してもいい？"],["yn","あの人に、消しゴムを貸してあげてもいい？"],["yn","あの人と、グループが同じになれる？"],["yn","あの人と、掃除当番が同じになる？"],["yn","あの人と、同じ委員会になれる？"],["yn","あの人と、文化祭で一緒に何かできる？"],["yn","今日は、恋にいい日？"],["yn","今日は、早く帰ったほうがいい？"],["yn","今日の運は、いい？"],["yn","今日、思いがけない言葉をもらえる？"],["yn","今夜、いい夢が見られる？"],["yn","今日、お守りを持ち歩いたほうがいい？"],["yn","最近、いいことが増えている？"],["yn","今、わたしはかわいい？"],["yn","今の笑顔は、あの人に届いている？"],["yn","あの人は、わたしの友だちと仲がいい？"],["w_event","今日起きそうなドキドキは、何？"],["w_event","明日起きそうなドキドキは、何？"],["w_event","学校で起きそうな小さな奇跡は、何？"],["w_event","今週のうれしい出来事は、何？"],["w_mood","今日のわたしの気分は、どんな感じ？"],["w_mood","今、恋をしているわたしは、どんな気持ち？"],["w_lucky","今日のラッキーは、何？"],["w_lucky","明日のラッキーは、何？"],["w_lucky","テストの日のラッキーは、何？"],["w_advice","今日の恋のアドバイスは、何？"],["w_advice","友だちと仲良くするためにすることは、何？"],["w_advice","元気が出ないとき、するといいことは、何？"],["w_advice","あの人に会う前に、するといいことは、何？"],["w_advice","今日、自分に言ってあげるといい言葉は、何？"],["w_good_point","友だちから見たわたしのいいところは、どこ？"],["w_good_point","わたしが自分で気づいていない長所は、何？"],["w_good_point","あの人が気づいているわたしのいいところは、どこ？"],["w_who","今日、いいことを運んでくれる人は、だれ？"],["w_who","今日、助けてくれる人は、だれ？"],["w_who","恋のヒントをくれる人は、だれ？"],["w_helper","恋の悩みを聞いてくれるのは、だれ？"],["w_helper","今、そばで支えてくれているのは、だれ？"],["w_helper","あの人の情報をくれそうなのは、だれ？"],["t_day","今日、いいことが起きるのは、いつ？"],["t_day","今日、あの人と会えそうなのは、いつ？"],["t_day","友だちに話すといいのは、いつ？"],["t_near","次のドキドキは、いつ？"],["t_near","いい知らせが届くのは、いつ？"],["t_near","恋が動き出すのは、いつ？"],["t_event","恋にいいことが起きるイベントは、どれ？"],["t_season","わたしの恋が元気になる季節は、いつ？"],["p_school","今日、ドキドキしそうな場所は、どこ？"],["p_school","今日、あの人に会えそうな場所は、どこ？"],["p_school","恋のヒントが落ちている場所は、どこ？"],["p_school","ひとりで考えごとをするのにいい場所は、どこ？"],["p_town","今日、寄り道するといい場所は、どこ？"],["p_town","放課後にぶらぶらするといい場所は、どこ？"],["p_meet","友だちと恋の話をするのにいい場所は、どこ？"],["p_home","ひとりでゆっくり恋を考える場所は、どこ？"],["h_talk","友だちに恋の話を切り出すには、どうしたらいい？"],["h_cheer","友だちを元気にするには、どうしたらいい？"],["h_cheer","毎日を楽しく過ごすには、どうしたらいい？"],["w_firstword","友だちにまず言うといい一言は、何？"],["w_dress","今日の服や小物の色は、どんなのがいい？"],["w_food","今日のおやつは、何がいい？"],["w_gift","友だちに贈るなら、何がいい？"],["w_weather","今日の帰り道の天気は、どうなる？"],["w_transport","今日の行き帰りは、どうするといい？"],["w_decision","恋で迷ったときは、まず何をするといい？"],["w_decision","友だちとけんかしたら、どうするといい？"],["w_fear","落ち込んだとき、思い出すといい言葉は、何？"],["w_fear","眠れない夜に、唱えるといい言葉は、何？"],["w_heart","今のわたしの心を一言で言うと、何？"],["w_trait","わたしに合う人は、どんな人？"],["w_think","友だちは、わたしの恋をどう思ってる？"],["c_color","今日のラッキーカラーは、何色？"],["c_color","恋が元気になる色は、何色？"],["c_color","あの人と話す日のハンカチの色は、何色？"],["n_number","今日のドキドキの数は、いくつ？"],["n_number","今週のうれしいことは、あといくつ？"],["n_number","ラッキーナンバーは、いくつ？"],["d_degree","今日の運は、どのくらい？"],["d_degree","恋のチャンスは、どのくらい近い？"],["d_degree","わたしの笑顔は、どのくらい人を元気にしている？"]]},{"mode":1,"name":"こいのこれから","icon":"🌸","qs":[["yn","今年中に、恋人はできる？"],["yn","来年、わたしは今より幸せ？"],["yn","運命の人は、もう近くにいる？"],["yn","運命の人と、もう会っている？"],["yn","次の恋は、うまくいく？"],["yn","恋をあきらめなくていい？"],["yn","今の気持ちを、大切にしていい？"],["yn","自分から動いたほうがいい？"],["yn","待っているだけでも、いいことはある？"],["yn","今の恋は、わたしを成長させてくれる？"],["yn","今、連絡してもいい？"],["yn","この恋、続けてもいい？"],["yn","今は、ひとりの時間を大切にしたほうがいい？"],["yn","新しい出会いは、近づいている？"],["yn","過去の恋は、もう思い出になった？"],["yn","わたしは、愛されている？"],["yn","わたしは、もっと自分を好きになれる？"],["yn","わたしの笑顔は、恋を呼ぶ？"],["yn","もうすぐ、いい知らせがある？"],["yn","今夜の願いごとは、届く？"],["t_long","運命の人と会うのは、いつ？"],["t_long","次の恋が始まるのは、いつごろ？"],["t_long","わたしの恋が実るのは、いつごろ？"],["t_long","恋人ができるのは、いつごろ？"],["t_season","次の出会いがあるのは、どの季節？"],["w_trait","運命の人は、どんな人？"],["w_trait","わたしを幸せにしてくれる人は、どんな人？"],["w_trait","わたしが恋に落ちる人は、どんな人？"],["w_future_him","わたしの恋の行き先は、どんな感じ？"],["w_future_him","三年後のわたしの恋は、どうなっている？"],["w_good_point","わたしが恋で大切にしたいことは、何？"],["w_good_point","運命の人が好きになるわたしの魅力は、何？"],["w_advice","恋の準備として、今できることは、何？"],["w_advice","幸せな恋のために、毎日することは、何？"],["w_decision","これから恋を始めるために、まずすることは、何？"],["w_fear","恋に迷ったとき、思い出す言葉は、何？"],["w_lucky","恋のお守りになるものは、何？"],["w_lucky","運命の人に会う日のラッキーは、何？"],["w_heart","今の恋の気持ちを、一言で言うと、何？"],["p_meet","運命の人と会えそうな場所は、どこ？"],["p_town","次の出会いがありそうな場所は、どこ？"],["p_home","恋の願いをかける場所は、どこ？"],["c_color","恋のお守りになる色は、何色？"],["c_color","運命の人が好きそうな色は、何色？"],["n_number","運命の人との出会いまで、季節はあといくつ？"],["d_degree","わたしの恋の運は、どのくらい？"],["d_degree","恋の幸せは、どのくらい近い？"],["d_degree","わたしの魅力は、どのくらい輝いている？"],["w_who","恋の運命を動かす人は、だれ？"],["w_helper","恋の悩みを話すといいのは、だれ？"]]},{"mode":2,"name":"ふたりのあいしょう","icon":"💞","qs":[["yn","ふたりは、相性がいい？"],["yn","ふたりは、前から縁があった？"],["yn","ふたりは、同じものを見て笑える？"],["yn","ふたりは、話していると時間を忘れる？"],["yn","ふたりは、黙っていても気まずくない？"],["yn","ふたりは、似た者同士？"],["yn","ふたりは、足りないところを補い合える？"],["yn","ふたりは、相手の気持ちがなんとなくわかる？"],["yn","ふたりは、一緒にいると元気になる？"],["yn","ふたりは、お互いを大切に思っている？"],["yn","ふたりは、お互いに隠しごとがある？"],["yn","ふたりの今日は、いい日になる？"],["yn","ふたりが出会ったのは、偶然じゃない？"],["yn","ふたりは、将来も友だちでいられる？"],["yn","ふたりの好きな食べ物は、似ている？"],["yn","ふたりは、同じ時間に同じことを考えていた？"],["yn","ふたりは、二人きりで話すと本音が言える？"],["yn","ふたりは、お互いを信じている？"],["yn","ふたりは、お互いに感謝している？"],["yn","ふたりは、まだお互いの知らない顔がある？"],["w_score","ふたりの相性は、何点？"],["w_score","ふたりの今日の仲良し度は、何点？"],["w_score","ふたりの心の距離は、何点？"],["w_score","ふたりの会話の相性は、何点？"],["w_score","ふたりの笑いのツボの相性は、何点？"],["w_common","ふたりの似ているところは、どこ？"],["w_common","ふたりに共通する癖は、何？"],["w_common","ふたりの意外な共通点は、何？"],["w_common","ふたりが同じように大切にしているものは、何？"],["w_lack","ふたりに足りないものは、何？"],["w_lack","ふたりがもっと増やすといいものは、何？"],["w_lack","ふたりがもう少し頑張るといいことは、何？"],["w_trait2","ふたりの一番いいところは、何？"],["w_trait2","ふたりが組むと発揮されるものは、何？"],["w_trait2","相手にあって、自分にほしいものは、何？"],["w_trait2","ふたりを結びつけているものは、何？"],["w_feel_him","今、二人が感じている気持ちは、何？"],["w_feel_him","今のふたりの空気は、どんな感じ？"],["w_mood","ふたりが一緒にいるときの気分は、どんな感じ？"],["w_start","ふたりの会話が弾む話題は、何？"],["w_start","ふたりが初めて話したきっかけは、何？"],["w_event","今日、二人に起きそうなことは、何？"],["w_event","ふたりに起きそうな小さな奇跡は、何？"],["w_like_what","ふたりで一緒に楽しめるものは、何？"],["w_like_what","ふたりの共通の好きなものは、何？"],["w_food","ふたりで食べると仲良くなれるものは、何？"],["w_gift","ふたりで贈り合うといいものは、何？"],["w_dateplan","ふたりで楽しめる過ごし方は、何？"],["w_dateplan","ふたりが一番自然にいられる時間は、何をしているとき？"],["w_advice","ふたりの仲を深めるためにすることは、何？"],["w_advice","ふたりでする今日の小さなおまじないは、何？"],["w_lucky","ふたりのラッキーは、何？"],["w_lucky","ふたりで会う日のラッキーは、何？"],["w_secret","ふたりだけで作れる、おまじないは、何？"],["w_secret","ふたりの絆を深めるものは、何？"],["p_town","ふたりの相性のいい場所は、どこ？"],["p_town","ふたりが一番自然に笑える場所は、どこ？"],["p_meet","ふたりが待ち合わせるのにいい場所は、どこ？"],["p_school","ふたりが一緒にいて落ち着く学校の場所は、どこ？"],["t_day","ふたりが話しやすいのは、いつ？"],["t_day","ふたりが一番仲良くなれる時間は、いつ？"],["t_near","ふたりに何かが起きるのは、いつ？"],["t_near","ふたりの距離が縮まるのは、いつ？"],["t_season","ふたりの相性が一番いい季節は、いつ？"],["t_event","ふたりの思い出になるイベントは、どれ？"],["c_color","ふたりの色は、何色？"],["c_color","ふたりが一緒にいると見える色は、何色？"],["c_color","ふたりのお守りの色は、何色？"],["n_times","ふたりの縁は、何回めぐり会うと深まる？"],["n_times","ふたりが今月笑い合える回数は、いくつ？"],["d_degree","ふたりは、お互いをどのくらい大切にしている？"],["d_degree","ふたりは、どのくらい似ている？"],["d_degree","ふたりの絆は、どのくらい強い？"],["d_degree","ふたりが一緒にいるとき、どのくらい安心できる？"],["h_cheer","ふたりがもっと仲良くなるには、どうしたらいい？"],["h_cheer","ふたりの絆を深めるには、どうしたらいい？"],["h_talk","ふたりがもっと話せるようになるには、どうしたらいい？"],["w_who","ふたりの仲を応援してくれるのは、だれ？"],["w_helper","ふたりを見守ってくれているのは、だれ？"],["w_helper","ふたりの相談にのってくれるのは、だれ？"],["w_think","相手は、わたしのことをどう思っている？"],["w_thought_you","相手から見たわたしは、どんな人？"],["w_good_point","相手が好きなわたしのところは、どこ？"],["w_heart","ふたりの間にある気持ちは、何？"]]},{"mode":2,"name":"なかなおり","icon":"🤝","qs":[["yn","ふたりは、仲直りできる？"],["yn","今、謝ったほうがいい？"],["yn","今は、少し時間をおいたほうがいい？"],["yn","相手は、もう怒っていない？"],["yn","相手は、本当は話したいと思っている？"],["yn","相手は、わたしの言葉を待っている？"],["yn","わたしから先に謝ってもいい？"],["yn","謝れば、気持ちは伝わる？"],["yn","手紙で謝ってもいい？"],["yn","直接会って話したほうがいい？"],["yn","あの日のことを、ちゃんと話し合ったほうがいい？"],["yn","けんかのあとのほうが、仲が深まる？"],["yn","けんかの原因は、小さなこと？"],["yn","相手も、わたしと同じように悩んでいる？"],["yn","相手は、わたしのいいところを今も覚えている？"],["yn","ふたりは、前よりも仲良くなれる？"],["yn","ふたりは、笑って話せる日が来る？"],["yn","今日、話しかけたら返事をもらえる？"],["yn","相手に、ありがとうを伝えたほうがいい？"],["yn","わたしも、少し言い過ぎたところがある？"],["yn","相手も、少し言い過ぎたと思っている？"],["yn","ふたりの間の誤解は、解ける？"],["yn","誤解は、一言で解ける？"],["yn","ふたりの間のわだかまりは、もうすぐ消える？"],["yn","けんかのことは、もう許していい？"],["yn","お互いに、まだ好きでいる？"],["yn","謝ったあと、ふたりは笑える？"],["yn","わたしは、素直に気持ちを言える？"],["yn","相手は、わたしの味方でいてくれる？"],["yn","仲直りしたあと、前より強い絆になる？"],["w_fight_cause","けんかの本当の原因は、何？"],["w_fight_cause","ふたりのすれ違いのもとは、何？"],["w_fight_cause","相手が怒った本当の理由は、何？"],["w_fight_cause","わたしが悲しかった本当の理由は、何？"],["w_fix","仲直りのきっかけは、何がいい？"],["w_fix","仲直りの方法は、何がいい？"],["w_fix","ふたりがもう一度笑い合うためにすることは、何？"],["w_fix","ふたりの気持ちをほどくものは、何？"],["h_fix","仲直りは、どうやってするのがいい？"],["h_fix","謝るときは、どうするのがいい？"],["h_fix","ふたりが話し合うには、どうしたらいい？"],["h_fix","気持ちを落ち着けるには、どうしたらいい？"],["w_after_fight","仲直りの最初の言葉は、何がいい？"],["w_after_fight","謝るときの言葉は、何がいい？"],["w_after_fight","相手からもらえる言葉は、何？"],["w_after_fight","仲直りの帰り道で言うといい言葉は、何？"],["w_dayfeel","仲直りに一番大切なものは、何？"],["w_dayfeel","ふたりに今一番必要なものは、何？"],["w_lack","ふたりにもう少しあるといいものは、何？"],["w_lack","仲直りのために足りないものは、何？"],["w_advice","仲直りの前にするといいことは、何？"],["w_advice","仲直りのあと、ふたりですることは、何？"],["w_advice","けんかした日の夜にすることは、何？"],["w_feel_him","今の相手の気持ちは、どんな感じ？"],["w_feel_him","けんかのあとの相手の心は、どんな感じ？"],["w_mood","今のわたしの気持ちは、どんな感じ？"],["w_mood","仲直りした瞬間は、どんな気持ち？"],["w_think","相手は、今のわたしをどう思っている？"],["w_decision","けんかで迷ったときは、どうするといい？"],["w_fear","謝る前に唱えるといい言葉は、何？"],["w_gift","仲直りの印に渡すといいものは、何？"],["w_food","仲直りのときに一緒に食べるものは、何？"],["p_town","仲直りに向いている場所は、どこ？"],["p_town","ふたりで話し合うのにいい場所は、どこ？"],["p_meet","仲直りの待ち合わせにいい場所は、どこ？"],["t_near","仲直りできるのは、いつ？"],["t_near","相手から連絡が来るのは、いつ？"],["t_day","仲直りに向いている時間は、いつ？"],["t_day","謝るなら、一日のうちいつがいい？"],["t_event","仲直りにぴったりな日は、どれ？"],["t_long","ふたりがまた笑い合えるのは、いつごろ？"],["c_color","仲直りのお守りになる色は、何色？"],["c_color","ふたりの心がほどける色は、何色？"],["n_days","仲直りまでに、必要な日は、あと何日？"],["n_number","謝る言葉は、いくつあれば足りる？"],["d_degree","相手は、どのくらい怒っている？"],["d_degree","相手は、わたしをどのくらい待っている？"],["d_degree","ふたりの誤解は、どのくらいほどけた？"],["w_helper","仲直りを手伝ってくれるのは、だれ？"],["w_who","ふたりの間をつないでくれるのは、だれ？"]]},{"mode":2,"name":"ふたりのこれから・ひみつ","icon":"🗝️","qs":[["yn","ふたりは、これからも仲良しでいられる？"],["yn","ふたりは、友だち以上になれる？"],["yn","ふたりの縁は、長く続く？"],["yn","ふたりは、同じ未来を見ている？"],["yn","ふたりは、十年後も笑っている？"],["yn","ふたりだけの秘密を、作ってもいい？"],["yn","ふたりの秘密は、守られる？"],["yn","ふたりの約束は、叶う？"],["yn","ふたりで旅行に行ける日が来る？"],["yn","ふたりは、お互いの夢を応援し合える？"],["yn","ふたりの思い出は、これから増える？"],["yn","ふたりの合言葉を、決めてもいい？"],["yn","ふたりは、離れても心がつながっている？"],["yn","ふたりの運命は、重なっている？"],["yn","ふたりは、お互いにとって特別？"],["w_catch","ふたりの合言葉は、何？"],["w_catch","ふたりだけの合図は、何がいい？"],["w_catch","ふたりが困ったときに言う言葉は、何？"],["w_catch","ふたりが別れ際に言う言葉は、何がいい？"],["w_future2","ふたりの未来は、どんな感じ？"],["w_future2","ふたりの一年後は、どうなっている？"],["w_future2","ふたりの十年後は、どうなっている？"],["w_secret","ふたりだけの秘密にするといいものは、何？"],["w_secret","ふたりの宝物にするといいものは、何？"],["w_trip2","ふたりで旅行するなら、どこ？"],["w_trip2","ふたりの思い出の場所になるのは、どこ？"],["w_trip2","ふたりの夢の旅行先は、どこ？"],["w_dateplan","ふたりの記念日にすることは、何がいい？"],["w_dateplan","ふたりの次の楽しみは、何？"],["w_advice","ふたりの未来のために、今日することは、何？"],["w_advice","ふたりの絆を長く続けるために、することは、何？"],["w_gift","ふたりの記念に贈り合うものは、何がいい？"],["w_food","ふたりの思い出の味になるものは、何？"],["w_lucky","ふたりの運が上がるものは、何？"],["t_event","ふたりの記念日になるのは、どれ？"],["t_long","ふたりの夢が叶うのは、いつごろ？"],["t_near","ふたりに嬉しいことが起きるのは、いつ？"],["t_season","ふたりの思い出が増える季節は、いつ？"],["p_date","ふたりの記念日に行く場所は、どこ？"],["p_home","ふたりの秘密の場所は、どこがいい？"],["c_color","ふたりのイメージカラーは、何色？"],["n_number","ふたりの秘密は、いくつ増える？"],["d_degree","ふたりの未来は、どのくらい明るい？"],["d_degree","ふたりの縁は、どのくらい深い？"],["w_helper","ふたりの未来を見守っているのは、だれ？"],["h_cheer","ふたりがずっと仲良しでいるには、どうしたらいい？"]]}]};
+const NOTE={
+ time:["その日を、楽しみにしていてね。","時はきっと、味方してくれるよ。","その日まで、笑顔でいてね。"],
+ place:["その場所を、覚えておいてね。","そこに行くと、いいことがあるかも。","ふたりの物語が、そこで動くよ。"],
+ person:["その人の言葉に、耳をかたむけてみて。","ひとりじゃないよ、そばにいる人を思い出してね。","その人が、きっとヒントをくれるよ。"],
+ how:["やさしい気持ちで、やってみてね。","むずかしく考えなくて大丈夫。","まず小さな一歩から。"],
+ word:["心のすみに、とめておいてね。","その言葉を、そっと大切にしてね。","きっと、そのうちわかるよ。"],
+ color:["身につけると、きっと力になるよ。","その色を、今日さがしてみてね。","お守り代わりに思い出してね。"],
+ number:["数字は、ただの目安だよ。","その数を、そっと覚えておいてね。","ふしぎな数字だね。"],
+ degree:["あくまで、キューピッドさんの見立てだよ。","その気持ちを、大切にしてね。","変わっていくこともあるよ。"]
+};
+const YNC={
+ 1:{yes:["ちかいうちに、きっといいことがあるよ。","自分の気持ちを、信じてあげてね。","勇気を出してみて。風がふくよ。"],no:["今はまだ、そのときじゃないみたい。","あせらなくて、だいじょうぶ。","ほかの道も、そっと見てみてね。"]},
+ 2:{yes:["ふたりなら、きっと大丈夫だよ。","その気持ちを、伝えてみてね。","ふたりの間に、やさしい風がふくよ。"],no:["今は、お互いに時間が必要みたい。","急がなくて、いいんだよ。","ふたりで、ゆっくり話してみてね。"]}
+};
+const KINDJP={yn:"はい／いいえ",time:"いつ",place:"どこ",person:"だれ",how:"どうやって",word:"ことば",color:"いろ",number:"かず",degree:"どのくらい"};
+function getItem(gi,qi){const [pool,q]=D.genres[gi].qs[qi];if(pool==="yn")return{q,t:"yn"};const p=D.pools[pool];return{q,t:p[0],a:p[1]}}
+function seenGet(){try{return JSON.parse(localStorage.getItem("cupid_seen_v1")||"{}")}catch(_){return{}}}
+function seenAdd(gi,qi){try{const s=seenGet();s[gi+"-"+qi]=1;localStorage.setItem("cupid_seen_v1",JSON.stringify(s))}catch(_){}}
+function genresOf(m){return D.genres.map((g,i)=>({...g,i})).filter(g=>g.mode===m)}
+function unseenIdx(gi){const s=seenGet();return D.genres[gi].qs.map((_,i)=>i).filter(i=>!s[gi+"-"+i])}
+function pickMany(arr,n){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,n)}
+
+/* ===== 五十音表 ===== */
+const COLS=[["あ","い","う","え","お"],["か","き","く","け","こ"],["さ","し","す","せ","そ"],["た","ち","つ","て","と"],["な","に","ぬ","ね","の"],["は","ひ","ふ","へ","ほ"],["ま","み","む","め","も"],["や","","ゆ","","よ"],["ら","り","る","れ","ろ"],["わ","を","ん","ー",""]];
+const SMALL={"ぁ":"あ","ぃ":"い","ぅ":"う","ぇ":"え","ぉ":"お","っ":"つ","ゃ":"や","ゅ":"ゆ","ょ":"よ","ゎ":"わ"};
+const $=s=>document.querySelector(s);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const app=$("#app");
+let mode=1; // 1=ひとり 2=ふたり
+let stopFlag=0; // 画面を離れたら進行を止める
+
+function go(fn){stopFlag++;fn();window.scrollTo(0,0)}
+
+/* ===== 画面 ===== */
+function title(){
+  app.innerHTML=`
+  <div class="hero">💘</div>
+  <h1>キューピッドさん</h1>
+  <p class="sub">こいの そうだん、きいてみよう</p>
+  <button class="btn" id="m1">ひとりで あそぶ<small>ゆびを ひとつ のせて、きになることを きく</small></button>
+  <button class="btn" id="m2">ふたりで あそぶ<small>ふたりで いっしょに ゆびを のせて、ふたりのことを きく</small></button>
+  <div class="note">試作版です。質問は約600問。答えは遊びの占いで、たのしむためのものです。</div>`;
+  $("#m1").onclick=()=>{mode=1;go(()=>cats())};
+  $("#m2").onclick=()=>{mode=2;go(()=>cats())};
+}
+function cats(){
+  const gs=genresOf(mode);
+  app.innerHTML=`<button class="back" id="b">← もどる</button>
+  <h1 style="font-size:24px">${mode===1?"ひとりで":"ふたりで"}</h1>
+  <p class="sub">なにについて きく？</p>
+  <button class="btn" id="rand">おまかせで ひとつ ひく<small>キューピッドさんが しつもんを えらぶよ</small></button>`+
+  gs.map(g=>`<button class="btn alt" data-i="${g.i}"><span style="font-size:18px">${g.icon}</span> ${g.name}<small style="color:var(--ink)">${unseenIdx(g.i).length}／${g.qs.length}の しつもんが まだ のこってるよ</small></button>`).join("");
+  $("#b").onclick=()=>go(title);
+  $("#rand").onclick=()=>{const g=pick(gs);const u=unseenIdx(g.i);const qi=u.length?pick(u):Math.floor(Math.random()*g.qs.length);go(()=>ritual(g.i,qi))};
+  app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>go(()=>qlist(+b.dataset.i)));
+}
+function qlist(gi){
+  const g=D.genres[gi];
+  let u=unseenIdx(gi);
+  if(u.length===0){try{const s=seenGet();g.qs.forEach((_,i)=>delete s[gi+"-"+i]);localStorage.setItem("cupid_seen_v1",JSON.stringify(s))}catch(_){}u=g.qs.map((_,i)=>i)}
+  const idx=pickMany(u,10);
+  app.innerHTML=`<button class="back" id="b">← もどる</button>
+  <h1 style="font-size:22px">${g.icon} ${g.name}</h1><p class="sub">ひとつ えらんでね</p>`+
+  idx.map(i=>{const it=getItem(gi,i);return `<button class="btn alt" data-i="${i}"><span class="q"><span class="tag">${KINDJP[it.t]}</span><span style="color:var(--ink)">${it.q}</span></span></button>`}).join("")+
+  `<button class="btn" id="more" style="text-align:center">ほかの しつもんを みる</button>`;
+  $("#b").onclick=()=>go(cats);
+  $("#more").onclick=()=>go(()=>qlist(gi));
+  app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>go(()=>ritual(gi,+b.dataset.i)));
+}
+
+/* ===== 儀式 ===== */
+function ritual(ci,qi){
+  const item=getItem(ci,qi);
+  const my=++stopFlag;
+  const kana=COLS[0].map((_,r)=>COLS.slice().reverse().map(col=>col[r]||"")).flat();
+  app.innerHTML=`<button class="back" id="b">← やめる</button>
+  <div class="qline">${item.q}</div>
+  <div id="boardWrap"><div id="board">
+    <div class="yn"><span id="yes" data-k="はい">はい</span><span class="hrt" id="start">♡</span><span id="no" data-k="いいえ">いいえ</span></div>
+    <div class="kana" id="kana">${kana.map(k=>`<div data-k="${k}">${k}</div>`).join("")}</div>
+    <div id="coin">♡</div>
+  </div></div>
+  <div class="say" id="say"></div>
+  <div class="answer" id="ans"></div>
+  <div class="card result" id="res"></div>
+  <div class="pads" id="pads"></div>`;
+  $("#b").onclick=()=>go(()=>qlist(ci));
+  const pads=$("#pads"), coin=$("#coin"), board=$("#board");
+  const need=mode;
+  const held=new Map();
+  for(let i=0;i<need;i++){
+    const p=document.createElement("div");p.className="pad";
+    p.innerHTML=need===1?"ここに ゆびを<small>のせたまま まってね</small>":`${i?"ふたりめ":"ひとりめ"}<small>ゆびを のせてね</small>`;
+    const on=e=>{e.preventDefault();try{p.setPointerCapture(e.pointerId)}catch(_){}held.set(i,e.pointerId);p.classList.add("on");sync()};
+    const off=e=>{if(held.get(i)===e.pointerId||e.type==="pointercancel"){held.delete(i);p.classList.remove("on");sync()}};
+    p.addEventListener("pointerdown",on);p.addEventListener("pointerup",off);p.addEventListener("pointercancel",off);p.addEventListener("lostpointercapture",off);
+    p.addEventListener("contextmenu",e=>e.preventDefault());
+    pads.appendChild(p);
+  }
+  const ok=()=>held.size>=need;
+  const sync=()=>{coin.classList.toggle("dim",!ok())};
+  const say=t=>{$("#say").textContent=t};
+  const alive=()=>my===stopFlag;
+  async function hold(msg){
+    let shown=false;
+    while(alive()&&!ok()){ if(!shown){say(msg||"ゆびを のせたままにしてね");shown=true} await sleep(80)}
+  }
+  const rel=el=>{const b=board.getBoundingClientRect(),r=el.getBoundingClientRect();return [r.left-b.left+r.width/2,r.top-b.top+r.height/2]};
+  const put=(x,y,ms)=>{coin.style.transitionDuration=(ms||700)+"ms";coin.style.transform=`translate(${x}px,${y}px)`};
+  const cell=ch=>{
+    if(SMALL[ch])ch=SMALL[ch];
+    let b=ch.normalize("NFD")[0].normalize("NFC");
+    return [...document.querySelectorAll("#kana div")].find(d=>d.dataset.k===b);
+  };
+  const light=el=>{el.classList.add("lit");setTimeout(()=>el.classList.remove("lit"),650)};
+  async function moveTo(el,ms){
+    const [x,y]=rel(el);
+    // すこし迷うように寄り道
+    const w=8+Math.random()*14;
+    put(x+(Math.random()-.5)*w*3,y+(Math.random()-.5)*w*3,ms*0.6);
+    await sleep(ms*0.6);
+    if(!alive())return;
+    put(x,y,ms*0.5);
+    await sleep(ms*0.5+120);
+  }
+  async function run(){
+    const s=$("#start");
+    const [sx,sy]=rel(s);put(sx,sy,0);
+    await sleep(300);
+    say(need===1?"ゆびを コインに のせてね。\n「キューピッドさん、キューピッドさん、おいでください」":"ふたりで ゆびを のせてね。\n「キューピッドさん、キューピッドさん、おいでください」");
+    $("#say").style.whiteSpace="pre-line";
+    await hold("ゆびを のせると はじまるよ");
+    if(!alive())return;
+    coin.classList.add("wiggle");await sleep(1600);coin.classList.remove("wiggle");
+    if(!alive())return;
+    await hold();
+    say("キューピッドさんが きてくれたよ…");
+    await moveTo($("#yes"),700);light($("#yes"));await sleep(700);
+    if(!alive())return;
+    let ans, comment;
+    if(item.t==="yn"){
+      const yes=Math.random()<0.55;
+      ans=yes?"はい":"いいえ";comment=pick(YNC[mode][yes?"yes":"no"]);
+      await hold();say("キューピッドさん、こたえて…");
+      await moveTo(s,600);if(!alive())return;
+      await hold();
+      const el=yes?$("#yes"):$("#no");
+      await moveTo(el,900);light(el);
+      $("#ans").textContent=ans;
+    }else{
+      ans=pick(item.a);comment=pick(NOTE[item.t]||[""]);
+      await hold();say("キューピッドさん、こたえて…");
+      await moveTo(s,600);if(!alive())return;
+      let shown="";
+      for(const ch of ans){
+        await hold();if(!alive())return;
+        const el=cell(ch);
+        if(el){await moveTo(el,650);light(el)}
+        shown+=ch;$("#ans").textContent=shown;
+        await sleep(250);
+      }
+    }
+    if(!alive())return;
+    await sleep(600);
+    await moveTo(s,800);
+    if(!alive())return;
+    say("");
+    const r=$("#res");
+    r.innerHTML=`<div class="qline">${item.q}</div><div class="answer" style="font-size:24px">${ans}</div><p style="text-align:center;margin:6px 0 12px">${comment}</p>
+      <button class="btn" id="again">もうひとつ きく</button>
+      <button class="btn alt" id="bye">キューピッドさんに おかえりいただく</button>`;
+    r.classList.add("show");
+    $("#pads").style.display="none";
+    $("#again").onclick=()=>go(()=>qlist(ci));
+    $("#bye").onclick=()=>go(()=>farewell());
+    seenAdd(ci,qi);r.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }
+  run();
+  window.addEventListener("resize",()=>{if(alive()&&!coin.style.transform){const [x,y]=rel($("#start"));put(x,y,0)}},{once:true});
+}
+
+function farewell(){
+  const my=++stopFlag;
+  app.innerHTML=`<div class="hero">🕊️</div>
+  <h1 style="font-size:24px">おかえりください</h1>
+  <div class="card" style="text-align:center;line-height:1.9" id="fw">「キューピッドさん、キューピッドさん、<br>ありがとうございました。<br>おかえりください」</div>
+  <div id="boardWrap"><div id="board" style="padding:18px"><div class="yn" style="justify-content:center;gap:40px"><span>はい</span><span class="hrt">♡</span><span>いいえ</span></div><div id="coin" style="position:relative;margin:6px auto 0;transform:none;left:0;top:0">♡</div></div></div>
+  <button class="btn" id="home" style="margin-top:18px;display:none">さいしょに もどる</button>`;
+  const coin=$("#coin");
+  setTimeout(()=>{if(my===stopFlag)coin.classList.add("gone")},900);
+  setTimeout(()=>{if(my!==stopFlag)return;$("#fw").innerHTML="ありがとう、キューピッドさん♡<br>また あそんでね";$("#home").style.display="block"},2000);
+  $("#home").onclick=()=>go(title);
+}
+title();
+</script>
+</body>
+</html>
