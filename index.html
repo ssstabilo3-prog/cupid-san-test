@@ -47,6 +47,12 @@ h1{font-size:34px;margin:8px 0 2px;letter-spacing:.08em;text-align:center;color:
 .pad.on{background:linear-gradient(135deg,var(--pink),var(--lav));color:#fff;border-style:solid;transform:scale(.97)}
 .result{display:none}
 .result.show{display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.chip{border:2px solid #f3c6d8;background:#fff;color:var(--pink-d);border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+.chip.on{background:linear-gradient(135deg,#FFB3CB,#D4C7F7);color:#4A2F44;border-color:transparent;font-weight:700}
+.qcard{background:var(--card);border-radius:24px;padding:26px 20px;margin:8px 0 14px;box-shadow:0 8px 22px #b58ad044;min-height:150px;display:flex;flex-direction:column;gap:14px;justify-content:center}
+.qcard .tag{align-self:flex-start;font-size:12px;background:#fff;color:var(--pink-d);border-radius:10px;padding:2px 10px;border:1px solid #f3c6d8}
+.qtext{font-size:21px;font-weight:700;line-height:1.7;color:var(--ink)}
 .qline{font-size:14px;opacity:.8;text-align:center}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -103,29 +109,42 @@ function title(){
   $("#m1").onclick=()=>{mode=1;go(()=>cats())};
   $("#m2").onclick=()=>{mode=2;go(()=>cats())};
 }
-function cats(){
-  const gs=genresOf(mode);
-  app.innerHTML=`<button class="back" id="b">← もどる</button>
-  <h1 style="font-size:24px">${mode===1?"ひとりで":"ふたりで"}</h1>
-  <p class="sub">なにについて きく？</p>
-  <button class="btn" id="rand">おまかせで ひとつ ひく<small>キューピッドさんが しつもんを えらぶよ</small></button>`+
-  gs.map(g=>`<button class="btn alt" data-i="${g.i}"><span style="font-size:18px">${g.icon}</span> ${g.name}<small style="color:var(--ink)">${unseenIdx(g.i).length}／${g.qs.length}の しつもんが まだ のこってるよ</small></button>`).join("");
-  $("#b").onclick=()=>go(title);
-  $("#rand").onclick=()=>{const g=pick(gs);const u=unseenIdx(g.i);const qi=u.length?pick(u):Math.floor(Math.random()*g.qs.length);go(()=>ritual(g.i,qi))};
-  app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>go(()=>qlist(+b.dataset.i)));
+/* 質問カード：1問ずつ出す */
+const shown=new Set(); // このあそびの間に出した質問
+function drawQ(gi,exclude){
+  const g=D.genres[gi];let pool=unseenIdx(gi).filter(i=>!shown.has(gi+"-"+i)&&i!==exclude);
+  if(pool.length===0)pool=g.qs.map((_,i)=>i).filter(i=>!shown.has(gi+"-"+i)&&i!==exclude);
+  if(pool.length===0){g.qs.forEach((_,i)=>shown.delete(gi+"-"+i));pool=g.qs.map((_,i)=>i).filter(i=>i!==exclude)}
+  const i=pick(pool);shown.add(gi+"-"+i);return i;
 }
-function qlist(gi){
-  const g=D.genres[gi];
-  let u=unseenIdx(gi);
-  if(u.length===0){try{const s=seenGet();g.qs.forEach((_,i)=>delete s[gi+"-"+i]);localStorage.setItem("cupid_seen_v1",JSON.stringify(s))}catch(_){}u=g.qs.map((_,i)=>i)}
-  const idx=pickMany(u,10);
+function cats(){ // 入口：ジャンルをランダムに選び、いきなり1問めのカードを出す
+  const gs=genresOf(mode);const g=pick(gs);cards(g.i,drawQ(g.i));
+}
+function cards(gi,qi){
+  if(qi===undefined)qi=drawQ(gi);
+  const gs=genresOf(mode),it=getItem(gi,qi);
   app.innerHTML=`<button class="back" id="b">← もどる</button>
-  <h1 style="font-size:22px">${g.icon} ${g.name}</h1><p class="sub">ひとつ えらんでね</p>`+
-  idx.map(i=>{const it=getItem(gi,i);return `<button class="btn alt" data-i="${i}"><span class="q"><span class="tag">${KINDJP[it.t]}</span><span style="color:var(--ink)">${it.q}</span></span></button>`}).join("")+
-  `<button class="btn" id="more" style="text-align:center">ほかの しつもんを みる</button>`;
-  $("#b").onclick=()=>go(cats);
-  $("#more").onclick=()=>go(()=>qlist(gi));
-  app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>go(()=>ritual(gi,+b.dataset.i)));
+  <h1 style="font-size:20px;margin:2px 0 8px">${mode===1?"ひとりで":"ふたりで"}</h1>
+  <div class="chips">${gs.map(g=>`<button class="chip${g.i===gi?" on":""}" data-g="${g.i}">${g.icon} ${g.name}</button>`).join("")}</div>
+  <div class="qcard"><span class="tag">${KINDJP[it.t]}</span><div class="qtext">${it.q}</div></div>
+  <button class="btn" id="go" style="text-align:center">この しつもんに きく</button>
+  <button class="btn alt" id="next" style="text-align:center">ほかの しつもん</button>`;
+  $("#b").onclick=()=>go(title);
+  app.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{const g=+b.dataset.g;go(()=>cards(g))});
+  $("#next").onclick=()=>go(()=>cards(gi,drawQ(gi,qi)));
+  $("#go").onclick=()=>go(()=>ritual(gi,qi));
+}
+function qlist(gi){cards(gi)}
+/* 続きの質問：直前の質問に近いものを2つ */
+const bg2=s=>{const a=new Set();for(let i=0;i<s.length-1;i++)a.add(s.slice(i,i+2));return a};
+function related(gi,qi,n){
+  const g=D.genres[gi],base=bg2(g.qs[qi][1]),seen=seenGet();
+  return g.qs.map((x,i)=>{
+    if(i===qi)return null;
+    const b=bg2(x[1]);let inter=0;b.forEach(t=>{if(base.has(t))inter++});
+    const j=inter/(base.size+b.size-inter);
+    return{i,s:j-(seen[gi+"-"+i]?1:0)+(x[0]!==g.qs[qi][0]?0.05:0)};
+  }).filter(Boolean).sort((a,b)=>b.s-a.s).slice(0,n).map(o=>o.i);
 }
 
 /* ===== 儀式 ===== */
@@ -144,7 +163,7 @@ function ritual(ci,qi){
   <div class="answer" id="ans"></div>
   <div class="card result" id="res"></div>
   <div class="pads" id="pads"></div>`;
-  $("#b").onclick=()=>go(()=>qlist(ci));
+  $("#b").onclick=()=>go(()=>cards(ci));
   const pads=$("#pads"), coin=$("#coin"), board=$("#board");
   const need=mode;
   const held=new Map();
@@ -226,12 +245,16 @@ function ritual(ci,qi){
     if(!alive())return;
     say("");
     const r=$("#res");
+    const rels=related(ci,qi,2);
     r.innerHTML=`<div class="qline">${item.q}</div><div class="answer" style="font-size:24px">${ans}</div><p style="text-align:center;margin:6px 0 12px">${comment}</p>
-      <button class="btn" id="again">もうひとつ きく</button>
-      <button class="btn alt" id="bye">キューピッドさんに おかえりいただく</button>`;
+      <div class="qline" style="margin:6px 0 4px">つづけて きいてみる？</div>
+      ${rels.map(i=>{const it2=getItem(ci,i);return `<button class="btn alt" data-r="${i}"><span class="q"><span class="tag">${KINDJP[it2.t]}</span><span style="color:var(--ink)">${it2.q}</span></span></button>`}).join("")}
+      <button class="btn" id="again" style="text-align:center">ほかの しつもんを みる</button>
+      <button class="btn alt" id="bye" style="text-align:center">キューピッドさんに おかえりいただく</button>`;
     r.classList.add("show");
     $("#pads").style.display="none";
-    $("#again").onclick=()=>go(()=>qlist(ci));
+    r.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>go(()=>ritual(ci,+b.dataset.r)));
+    $("#again").onclick=()=>go(()=>cards(ci));
     $("#bye").onclick=()=>go(()=>farewell());
     seenAdd(ci,qi);r.scrollIntoView({behavior:"smooth",block:"nearest"});
   }
